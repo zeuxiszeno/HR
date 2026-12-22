@@ -45,7 +45,7 @@ test('payroll: high-severity exceptions block the checker step; maker cannot be 
   const run = db.one('payroll_run', r => r.period === '2026-10'); const sneha = as('Meera');
   assert.equal(run.state, 'review');
   const checks = run.exceptions.map(x => x.check);
-  assert.ok(checks.includes('Negative net pay'), checks.join()); assert.ok(checks.includes('Wage rule check')); assert.ok(checks.some(c => c.startsWith('Variance')), checks.join());
+  assert.ok(checks.includes('Recovery carried forward'), checks.join()); assert.ok(checks.includes('Wage rule check')); assert.ok(checks.some(c => c.startsWith('Variance')), checks.join());
   assert.throws(() => rpc.payrollStep(sneha, { id: run.id, action: 'send' }), /high-severity/);
   assert.throws(() => rpc.payrollStep(sneha, { id: run.id, action: 'resolve', exception: 1 }), /requires a note/);
   for (const x of run.exceptions.filter(x => x.severity === 'high')) rpc.payrollStep(sneha, { id: run.id, action: 'resolve', exception: x.id, note: 'Checked with Finance Head' });

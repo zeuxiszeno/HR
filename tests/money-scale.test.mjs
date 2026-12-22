@@ -42,9 +42,9 @@ test('reopening a run that closed the loan opens the loan again', () => S(() => 
   rpc.payrollStep(as('Anaswer'), { id: run.id, action: 'reopen', reason: 'x' });
   assert.deepEqual([db.get('loan', loan.id).state, db.get('loan', loan.id).balance], ['active', 3000]);
 }));
-test('a leaver is paid the last month once, by the regular run', () => S(() => {
+test('a leaver is paid the last month once: by the regular run if it was paid, else by the settlement', () => S(() => {
   const e = emp('Lakshmi'); const sep = rpc.depart(as('Meera'), { employee: e.id, reason: 'better_opportunity', lwd: '2027-01-10' });
-  assert.equal(ffCompute(sep).lines.some(l => /salary/i.test(l.name)), false);
+  assert.equal(ffCompute(sep).slip.days_paid, 10); // nothing paid for January yet
   db.update('employee', e.id, { state: 'separated' });
   const slip = slipOf(newRun('2027-01'), e); assert.equal(slip.days_paid, 10);
   assert.ok(slipOf(newRun('2026-08'), e)); // an earlier month still includes someone who left later

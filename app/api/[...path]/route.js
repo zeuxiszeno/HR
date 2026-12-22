@@ -44,7 +44,7 @@ async function run(req, { params }) {
     }
 
     // ---- signed-in users ----
-    // CSRF: a custom header cannot be sent cross-site. GET needs it too, because GET /api/x/<name> can change data. Files open from plain links.
+    // CSRF: a custom header cannot be sent cross-site. It also keeps other sites from reading. Files open from plain links.
     if (!(method === 'GET' && path[0] === 'file') && req.headers.get('x-hrms') !== '1') return json({ error: 'Bad request' }, 400);
     const supa = await sessionClient();
     const { data: { user: authUser } } = await supa.auth.getUser();
@@ -69,10 +69,8 @@ async function run(req, { params }) {
     if (path[0] === 'file') {
       const a = await db.withStore(() => {
         const ctx = ctxOf(); const f = db.get('attachment', path[1]); if (!f) E.fail('File not found', 404);
-        const linked = f.record && db.get(f.model, f.record);
-        const ok = ctx.su || f.by === ctx.user.id || (linked ? E.canRead(ctx, f.model, linked) : ['hh', 'ho'].some(r => ctx.roles.has(r)));
-        if (!ok) E.fail('File not found', 404);
-        db.audit(ctx.user, 'download', f.model, f.record, f.name); return f;
+        if (!E.canOpenFile(ctx, f)) E.fail('File not found', 404);
+        db.audit(ctx.user, 'download', f.model, f.record, E.isConfidential(f.model) ? 'A file of a confidential case' : f.name); return f;
       });
       const { data, error } = await db.admin().storage.from(BUCKET).download(a.path);
       if (error) throw new Error(error.message);

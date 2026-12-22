@@ -17,12 +17,12 @@ function PayrollRun({ id }) {
   const step = async (action, extra = {}) => { try { await x('payrollStep', { id: run.id, action, ...extra }); reload(); setStamp(s => s + 1); return true; } catch (e) { toast(e.message, { error: true }); return false; } };
   const withReason = async (action, t, text, danger) => { const r = await ask({ title: t, text, reason: true, danger, ok: t.replace('?', '') }); if (r) (await step(action, { reason: r.reason })) && toast('Done'); };
   const resolve = async ex => { const r = await ask({ title: `Resolve: ${ex.check}`, text: `${ex.who}. ${ex.detail}`, reason: true, reasonLabel: 'Resolution note (required)', ok: 'Resolve' }); if (r) (await step('resolve', { exception: ex.id, note: r.reason })) && toast('Exception resolved'); };
-  const bank = async () => { try { const f = await x('bankFile', { id: run.id }); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f.csv], { type: 'text/csv' })); a.download = f.name; a.click(); toast('Bank file downloaded. The export is recorded in the audit log.'); } catch (e) { toast(e.message, { error: true }); } };
+  const bank = async () => { try { const f = await x('bankFile', { id: run.id }); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f.csv], { type: 'text/csv' })); a.download = f.name; a.click(); toast(f.missing.length ? `Bank file downloaded without ${f.missing.map(m => m.name).join(', ')}: no bank account. Pay them separately.` : 'Bank file downloaded. The export is recorded in the audit log.', { error: f.missing.length > 0 }); } catch (e) { toast(e.message, { error: true }); } };
   const s = run.state; const at = { draft: -1, locked: 0, computed: 1, review: 2, checker: 3, approved: 4, paid: 6 }[s]; const t = run.totals || {}; const open = (run.exceptions || []).filter(e => !e.resolved);
   const primary = s === 'draft' ? <button className="btn primary" onClick={async () => (await ask({ title: `Lock inputs for ${period(run.period)}?`, text: 'Attendance, leave and variable inputs are frozen. Later corrections are paid as arrears or recovered in the next run.', ok: 'Lock inputs' })) && step('lock')}>Lock inputs</button>
     : s === 'locked' ? <button className="btn primary" onClick={() => step('compute').then(ok => ok && toast('Payslips computed'))}>Compute payslips</button>
     : s === 'review' ? <button className="btn primary" disabled={!!run.block && !run.can.override} title={run.block ? `${run.block} must be resolved first` : ''} onClick={() => (run.block ? withReason('send', 'Override and send to checker?', `${run.block} still open. Sending anyway is recorded as an override and appears in the override report.`, true) : step('send').then(ok => ok && toast('Sent to checker')))}>Send to checker</button>
-    : s === 'checker' ? <><button className="btn" onClick={() => withReason('return', 'Return to maker?', 'The maker can correct and resubmit.')}>Return</button><button className="btn success" disabled={run.can.isMaker} title={run.can.isMaker ? 'Checker must be a different user' : ''} onClick={() => step('approve').then(ok => ok && toast('Run approved'))}>Approve as checker</button></>
+    : s === 'checker' ? <><button className="btn" disabled={run.can.isMaker} title={run.can.isMaker ? 'Checker must be a different user' : ''} onClick={() => withReason('return', 'Return to maker?', 'The maker can correct and resubmit.')}>Return</button><button className="btn success" disabled={run.can.isMaker} title={run.can.isMaker ? 'Checker must be a different user' : ''} onClick={() => step('approve').then(ok => ok && toast('Run approved'))}>Approve as checker</button></>
     : s === 'approved' ? <><button className="btn" onClick={bank}><Icon name="download" size={16} />Bank file</button><button className="btn primary" onClick={async () => (await ask({ title: 'Mark paid and publish payslips?', text: `${t.employees} payslips will be published to employees, who are notified. Loan balances and adjustments are updated.`, ok: 'Publish payslips' })) && step('pay').then(ok => ok && toast('Payslips published'))}>Mark paid and publish</button></>
     : <><button className="btn" onClick={bank}><Icon name="download" size={16} />Bank file</button>{me.roles.includes('su') && <button className="btn danger" onClick={() => withReason('reopen', 'Reopen paid run?', 'Reopening a paid run is exceptional and is recorded as an override.', true)}>Reopen</button>}</>;
   return <>
@@ -42,7 +42,7 @@ function PayrollRun({ id }) {
           {s === 'checker' && run.can.isMaker && <div className="banner warning"><div>You prepared this run, so a different user must approve it.</div></div>}
         </div></div>
       <Chatter model="payroll_run" id={run.id} stamp={stamp} />
-    </div></div><style>{'@media (max-width: 1100px) { .pr-grid { grid-template-columns: 1fr !important; } }'}</style></>;
+    </div></div><style>{'@media (max-width: 1100px) { .pr-grid { grid-template-columns: minmax(0, 1fr) !important; } }'}</style></>;
 }
 function Payslip({ id }) {
   const { data: p, error } = useLoad(() => x('payslip', { id: Number(id) }), [id]);
@@ -110,7 +110,7 @@ function Tax() { // FR-04.7: Form 130 from tax year 2026-27, Form 16 before
         </div>
       </div>
     </div>}</div>
-    <style>{'@media (max-width: 1024px) { .tax-grid { grid-template-columns: 1fr !important; } }'}</style></>;
+    <style>{'@media (max-width: 1024px) { .tax-grid { grid-template-columns: minmax(0, 1fr) !important; } }'}</style></>;
 }
 function FFDue() { const { data } = useLoad(() => x('ffDue'), []);
   return <><Head title="Full-and-final due" /><div className="content"><div className="card table-wrap">{!data ? <Skeleton /> : !data.length ? <Empty icon="rupee" title="No settlements are pending" /> : <table className="list cards"><thead><tr><th>Employee</th><th>Last working day</th><th>F&amp;F due</th><th>Stage</th><th /></tr></thead><tbody>{data.map(s => <tr key={s.id} className="rec"><td><Link className="b" href={`/r/separation/${s.id}`}>{s.name}</Link></td><td>{fdate(s.lwd)}</td><td>{fdate(s.ff_due)}</td><td><StateChip model="separation" state={s.state} /></td><td>{s.overdue && <Chip tone="danger">Overdue</Chip>}</td></tr>)}</tbody></table>}</div></div></>; }
@@ -118,7 +118,8 @@ function FFDue() { const { data } = useLoad(() => x('ffDue'), []);
 // ============================== settings ==============================
 function Settings({ arg }) { // FR-15.7: grouped by module, searchable, shows who changed each setting and when
   const { toast, me } = useApp(); const { data, reload } = useLoad(() => api('r/setting', { query: { order: 'key asc' } }), []); const [q, setQ] = useState(''); const [edit, setEdit] = useState(null);
-  const rows = (data?.rows || []).filter(s => !['integration', 'system'].includes(s.module) && (!arg || s.module === arg) && (!q || `${s.label} ${s.key} ${s.description}`.toLowerCase().includes(q.toLowerCase()))); const mods = [...new Set(rows.map(s => s.module))];
+  const inForce = {}; for (const s of data?.rows || []) if ((s.effective || '') <= today() && (s.effective || '') >= (inForce[s.key]?.effective || '')) inForce[s.key] = s;
+  const rows = (data?.rows || []).filter(s => (s.effective > today() || inForce[s.key] === s) && !['integration', 'system'].includes(s.module) && (!arg || s.module === arg) && (!q || `${s.label} ${s.key} ${s.description}`.toLowerCase().includes(q.toLowerCase()))); const mods = [...new Set(rows.map(s => s.module))];
   const show = v => (typeof v === 'boolean' ? (v ? 'On' : 'Off') : typeof v === 'object' ? JSON.stringify(v) : typeof v === 'number' && v > 0 && v < 1 ? `${+(v * 100).toFixed(2)}%` : String(v));
   const canEdit = s => has(me, 'hh', 'sa') || (s.module === 'payroll' && has(me, 'pf'));
   const save = async () => { let value = edit.raw; try { if (typeof edit.value === 'object') value = JSON.parse(edit.raw); else if (typeof edit.value === 'number') { value = Number(edit.raw); if (Number.isNaN(value)) throw new Error(); } else if (typeof edit.value === 'boolean') value = edit.raw === true || edit.raw === 'true'; } catch { return toast('That value is not valid for this setting', { error: true }); }
@@ -170,7 +171,7 @@ function Import() { // FR-26.5 / FR-28: template, validation preview, test run, 
   </div></div></>;
 }
 function Audit() { const [f, setF] = useState({}); const { data, error } = useLoad(() => x('audit', { limit: 300, ...f }), [JSON.stringify(f)]);
-  return <><Head title="Audit Log"><Select style={{ width: 200 }} aria-label="Action" value={f.action || ''} onChange={e => setF({ action: e.target.value || undefined })}><option value="">All actions</option>{['create', 'update', 'state', 'approve', 'refuse', 'override', 'reveal', 'export', 'export_bank_file', 'download', 'import', 'setting', 'archive', 'retention_purge'].map(a => <option key={a} value={a}>{title(a)}</option>)}</Select><span className="muted">Append-only. Entries cannot be edited or deleted.</span></Head>
+  return <><Head title="Audit Log"><Select style={{ width: 200 }} aria-label="Action" value={f.action || ''} onChange={e => setF({ action: e.target.value || undefined })}><option value="">All actions</option>{['create', 'update', 'state', 'approve', 'refuse', 'override', 'reveal', 'export', 'export_bank_file', 'offer_link', 'download', 'import', 'setting', 'archive', 'retention_purge'].map(a => <option key={a} value={a}>{title(a)}</option>)}</Select><span className="muted">Append-only. Entries cannot be edited or deleted.</span></Head>
     <div className="content"><div className="card table-wrap">{error ? <ErrorBanner error={error} /> : !data ? <Skeleton /> : <table className="list"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Detail</th></tr></thead><tbody>{data.map(a => <tr key={a.id}><td className="num nowrap">{fdt(a.at)}</td><td>{a.uname}</td><td><Chip tone={['override', 'reveal', 'retention_purge'].includes(a.action) ? 'danger' : a.action.startsWith('export') ? 'warning' : ''}>{title(a.action)}</Chip></td><td>{a.model && a.record ? <Link href={`/r/${a.model}/${a.record}`}>{title(a.model)} #{a.record}</Link> : title(a.model || '')}</td><td className="muted" style={{ whiteSpace: 'normal' }}>{a.detail}</td></tr>)}</tbody></table>}</div></div></>; }
 function Overrides() { const { data } = useLoad(() => x('overrides'), []);
   return <><Head title="Overrides" /><div className="content"><div className="card table-wrap">{!data ? <Skeleton /> : !data.length ? <Empty icon="check" title="No rules have been overridden">Every override needs a reason and is listed here for the weekly review.</Empty> : <table className="list"><thead><tr><th>When</th><th>What</th><th>Reason</th></tr></thead><tbody>{data.map((o, i) => <tr key={i}><td className="nowrap">{fdt(o.at)}</td><td><Link href={o.link}>{o.what}</Link></td><td style={{ whiteSpace: 'normal' }}>{o.reason}</td></tr>)}</tbody></table>}</div></div></>; }
@@ -262,9 +263,9 @@ function OrgChart() { // FR-24.4: expandable tree; click-and-drag pan, zoom, and
     const e = data.find(z => z.id === who), m = data.find(z => z.id === mgr);
     let up = m; while (up) { if (up.id === who) return toast('A person cannot report to someone in their own team', { error: true }); up = data.find(z => z.id === up.manager); }
     if (!e || e.manager === mgr || who === mgr) return;
-    const r = await ask({ title: `Move ${e.name} under ${m.name}?`, text: 'This schedules a manager change. It is applied on the effective date and written to the record history.', fields: [{ name: 'effective', label: 'Effective date', type: 'date', required: true }], values: { effective: today() }, reason: true, ok: 'Schedule change' });
+    const r = await ask({ title: `Move ${e.name} under ${m.name}?`, text: 'The Super Admin approves the change. It is applied on the effective date and written to the record history.', fields: [{ name: 'effective', label: 'Effective date', type: 'date', required: true }], values: { effective: today() }, reason: true, ok: 'Send for approval' });
     if (!r) return;
-    x('transfer', { employee: who, values: { manager: mgr }, effective: r.effective, reason: r.reason }).then(() => { toast(r.effective > today() ? `Scheduled for ${fdate(r.effective)}` : 'Manager changed'); reload(); }).catch(er => toast(er.message, { error: true }));
+    x('transfer', { employee: who, values: { manager: mgr }, effective: r.effective, reason: r.reason }).then(() => { toast('Sent for approval'); reload(); }).catch(er => toast(er.message, { error: true }));
   };
 
   const onPtrDown = e => {

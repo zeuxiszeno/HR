@@ -3061,7 +3061,7 @@ table.list tfoot td {
 /* ---- Record Page & Forms ---- */
 .form-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr); /* a plain 1fr grows to fit its widest child and pushes the page off a phone screen */
   gap: 18px;
   align-items: start;
 }
@@ -4732,7 +4732,7 @@ a.kpi:hover {
   }
 
   .fgrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 12px 16px 16px;
     gap: 12px;
   }

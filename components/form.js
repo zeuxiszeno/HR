@@ -50,9 +50,11 @@ export const Row = ({ label, children, wide, htmlFor }) => (
   </div>
 );
 
-export function Field({ m, name, rec, draft, set, canWrite, label }) {
-  const { toast } = useApp();
+export function Field({ m, name, rec, draft, set, canWrite: mayWrite, label }) {
+  const { toast, me } = useApp();
   const f = m.fields[name];
+  const fixed = rec.id && name === m.owner && rec[name] != null && !['visit', 'requisition'].includes(m.name);
+  const canWrite = mayWrite && !fixed && !(rec._lock && !rec._lock.includes(name)) && !(f?.by && !(rec.id && [f.by, 'su'].some(r => me.roles.includes(r)) && rec[m.owner] !== me.employee)); // mirrors the server's rules
   const [shown, setShown] = useState(null);
   if (!f || (rec._hidden || []).includes(name) || (rec.id && !(name in rec) && f.group && !canWrite)) return null;
   const v = name in draft ? draft[name] : rec[name];
@@ -84,6 +86,12 @@ function ApprovalPanel({ model, id, onDone }) {
   const { toast, ask } = useApp();
   const { data: a, reload } = useLoad(() => api(`approvals/for/${model}/${id}`), [model, id]);
   if (!a) return null;
+  const resend = async () => {
+    const r = await ask({ title: 'Send back to the approver?', text: 'Save your corrections first. If the request changed, everyone approves it again.', fields: [{ name: 'remarks', label: 'Your answer', type: 'text', required: true }], ok: 'Send back' });
+    if (!r) return;
+    try { await api('approvals/resend', { method: 'POST', body: { id: a.id, remarks: r.remarks } }); toast('Sent back to the approver'); reload(); onDone(); }
+    catch (e) { toast(e.message, { error: true }); }
+  };
   const decide = async decision => {
     let remarks = '';
     if (decision !== 'approve') {
@@ -127,7 +135,7 @@ function ApprovalPanel({ model, id, onDone }) {
         </div>
       ))}
       {a.state === 'needs_info' && (
-        <div className="banner warning"><div><b>{a.asked_by} asked:</b> {a.asked}. Reply in the conversation, then resubmit.</div></div>
+        <div className="banner warning"><div><b>{a.asked_by} asked:</b> {a.asked}{a.can_resend ? <div style={{ marginTop: 8 }}><button className="btn sm primary" onClick={resend}>Send back to approver</button></div> : null}</div></div>
       )}
       {(a.mine || a.can_override) && (
         <div className="row wrap" style={{ marginTop: 4 }}>
@@ -322,7 +330,7 @@ export function RecordPage({ model, id }) {
         toast(`${m.label} created`);
         nav.go(`/r/${model}/${r.id}`);
       } else {
-        await api(`r/${model}/${id}`, { method: 'PATCH', body });
+        await api(`r/${model}/${id}`, { method: 'PATCH', body: { ...body, _at: rec0.updated_at || null } }); // refused if someone else saved in between
         setDraft({});
         toast('Saved');
         refresh();
@@ -482,7 +490,7 @@ export function RecordPage({ model, id }) {
                   <div className="titleblock">
                     <div className="grow">
                       {m.fields.name ? (
-                        canWrite ? (
+                        canWrite && !(rec._lock && !rec._lock.includes('name')) ? (
                           <input className="input" style={{ font: '700 24px var(--font-head)', height: 48 }} aria-label={m.fields.name.label} placeholder={m.fields.name.label} id="f-name" value={draft.name ?? rec.name ?? ''} onChange={e => set('name', e.target.value)} />
                         ) : (
                           <h1>{rec._name}</h1>

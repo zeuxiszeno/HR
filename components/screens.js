@@ -74,7 +74,7 @@ function MyTime() {
           {hint && <div className="card pad" style={{ borderLeft: '4px solid var(--warning)' }}><h3 style={{ fontSize: 15, marginBottom: 6 }}>Policy hint</h3><span className="muted">{hint}</span></div>}
         </div></div>
     </div></div>
-    <style>{'@media (max-width: 900px) { .timeoff-grid { grid-template-columns: 1fr !important; } }'}</style>
+    <style>{'@media (max-width: 900px) { .timeoff-grid { grid-template-columns: minmax(0, 1fr) !important; } }'}</style>
     {sheet && <LeaveSheet init={sheet} types={data.types} cards={data.cards} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
   </>;
 }
@@ -139,7 +139,7 @@ function Inbox() {
           <div className="row wrap"><button className="btn success grow" onClick={() => decide([current.id], 'approve')}>Approve</button><button className="btn danger grow" onClick={() => decide([current.id], 'refuse')}>Refuse</button><button className="btn" onClick={() => decide([current.id], 'info')}>Ask info</button></div>
         </aside>}
       </div>}</div></div>
-    <style>{'.mob-swipe-hint { display: none; } @media (max-width: 1120px) { .inbox-grid { grid-template-columns: 1fr !important; } } @media (max-width: 767px) { .mob-swipe-hint { display: block; } }'}</style></>;
+    <style>{'.mob-swipe-hint { display: none; } @media (max-width: 1120px) { .inbox-grid { grid-template-columns: minmax(0, 1fr) !important; } } @media (max-width: 767px) { .mob-swipe-hint { display: block; } }'}</style></>;
 }
 function MyRequests() {
   const { data } = useLoad(() => api('approvals/mine'), []);

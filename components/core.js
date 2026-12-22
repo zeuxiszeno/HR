@@ -62,7 +62,7 @@ export const period = p => (p ? `${MON[+p.slice(5, 7) - 1]} ${p.slice(0, 4)}` : 
 export const rel = s => { if (!s) return ''; const d = Math.round((new Date(String(s).slice(0, 10)) - new Date(today())) / 864e5); return d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d === -1 ? 'Yesterday' : d < 0 ? `Overdue ${-d}d` : `In ${d} days`; };
 const TONE = { info: ['to_approve', 'submitted', 'sent', 'computed', 'requested', 'new', 'expected', 'in_approval', 'locked', 'invited', 'details', 'documents', 'scheduled', 'nominated', 'in_progress', 'self', 'manager', 'running', 'accepted_', 'assessing', 'investigating', 'open', 'probation', 'pre_joining'],
   warning: ['second', 'needs_info', 'change_requested', 'review', 'checker', 'waiting', 'awaiting_host', 'notice', 'on_hold', 'clearance', 'calibration', 'repair', 'extended', 'pending', 'ff_computed'],
-  success: ['approved', 'settled', 'accepted', 'paid', 'confirmed', 'done', 'verified', 'checked_in', 'resolved', 'published', 'filed', 'active', 'issued', 'applied', 'joined', 'ff_paid', 'notified', 'available'],
+  success: ['approved', 'ff_approved', 'settled', 'accepted', 'paid', 'confirmed', 'done', 'verified', 'checked_in', 'resolved', 'published', 'filed', 'active', 'issued', 'applied', 'joined', 'ff_paid', 'notified', 'available'],
   danger: ['refused', 'declined', 'expired', 'overdue', 'denied', 'separated', 'rejected', 'no_show', 'withdrawn', 'retired'] };
 export const tone = state => Object.keys(TONE).find(t => TONE[t].includes(state)) || '';
 
